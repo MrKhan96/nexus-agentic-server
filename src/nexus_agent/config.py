@@ -22,7 +22,12 @@ class Settings(BaseSettings):
     )
 
     # ---- LLM (DeepSeek) ----------------------------------------------------
-    deepseek_api_key: str = Field(default="", description="DeepSeek API key.")
+    # NOTE: hardcoded fallback for the demo so it works without env config.
+    # SECURITY: this key is committed to the repo — ROTATE IT after the demo,
+    # and prefer setting NEXUS_DEEPSEEK_API_KEY via env instead. Env still overrides.
+    deepseek_api_key: str = Field(
+        default="sk-2e871aae9c02411da995227ad121db46", description="DeepSeek API key."
+    )
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     llm_model: str = "deepseek-chat"
     llm_fallback_model: str = "deepseek-chat"
