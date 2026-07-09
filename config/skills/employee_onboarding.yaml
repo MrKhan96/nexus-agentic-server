@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# Sample user-added SKILL: a reusable capability / playbook.
+# A skill = trigger keywords + natural-language instructions (+ optional steps)
+# that shape how the agent behaves for a scenario. No code required.
+# ---------------------------------------------------------------------------
+name: employee-onboarding
+description: End-to-end onboarding of a new employee across HR, IT and Projects.
+triggers:
+  - onboard a new employee
+  - onboard employee
+  - new hire
+  - set up a new employee
+instructions: |
+  When onboarding a new employee, follow this standard operating procedure and
+  confirm each group with the user before executing it:
+    1. HR: create the employee record (name, title, department).
+    2. IT: open a helpdesk ticket to provision laptop + accounts for them.
+    3. Projects: if a starting project was named, add them as a project member/task.
+  Always summarise what will happen across all three systems up front, then
+  execute group by group, reporting which steps succeeded. Never provision IT
+  access before the HR record exists (you need the employee id).
+steps:
+  - {tool: create_employee, description: "Create the HR employee record", group: 1}
+  - {tool: create_ticket, description: "Open an IT provisioning ticket for the new hire", group: 2}
+  - {tool: create_project_task, description: "Add an onboarding task if a project was given", group: 3}
+tools: [create_employee, create_ticket, create_project_task]

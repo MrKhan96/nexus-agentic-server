@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# Optional RBAC override map. Maps an exact role name to the modules it may
+# read/manage. If a role isn't listed here, the policy falls back to parsing
+# "Module.Action" role names heuristically (e.g. "HR.Manager" -> manage hr).
+#
+# module names: core, admin, org, hr, pm, sales, helpdesk (+ any plugin module)
+# Use `full: true` to grant everything.
+# ---------------------------------------------------------------------------
+
+"Enterprise.Manager":
+  full: true
+
+"HR.BusinessPartner":
+  read: [hr, org]
+  manage: [hr]
+
+"Sales.AccountExec":
+  read: [sales, org]
+  manage: [sales]
+
+"ProjectLead":
+  read: [pm, hr]
+  manage: [pm]
+
+"Auditor":
+  read: [core, admin, org, hr, pm, sales, helpdesk]
+  manage: []          # read-only across everything
+
+"Helpdesk.Agent":
+  read: [helpdesk, hr]
+  manage: [helpdesk]

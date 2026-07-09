@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Sample user-added INTEGRATION: an IT Helpdesk service (a new "department").
+# Drop a file like this into config/integrations/ to add a whole new module of
+# tools WITHOUT touching any Python. Each tool maps to one HTTP endpoint.
+#
+# If `base_url` is unreachable and NEXUS_ERP_MODE=auto/mock, calls fall back to
+# the in-memory mock backend so you can demo immediately.
+# ---------------------------------------------------------------------------
+name: helpdesk
+description: IT Helpdesk / ticketing system.
+module: helpdesk                 # becomes a new business module for RBAC + scoping
+base_url: https://helpdesk.internal.example.com/api/v1
+auth:
+  type: bearer
+  token_env: NEXUS_HELPDESK_TOKEN   # read the bearer token from this env var
+
+tools:
+  - name: list_tickets
+    description: List helpdesk tickets, optionally filtered by status or assignee.
+    method: GET
+    path: /tickets
+    params:
+      - {name: status, in: query, type: string, description: "Open|Pending|Resolved|Closed"}
+      - {name: assigneeId, in: query, type: string, description: Filter by assignee}
+      - {name: search, in: query, type: string, description: Free-text search}
+
+  - name: get_ticket
+    description: Get a single ticket by id.
+    method: GET
+    path: /tickets/{id}
+    params:
+      - {name: id, in: path, type: string, required: true, description: Ticket id}
+
+  - name: create_ticket
+    description: Open a new helpdesk ticket.
+    method: POST
+    path: /tickets
+    mutation: true
+    idempotent: false
+    params:
+      - {name: subject, in: body, type: string, required: true, description: Ticket subject}
+      - {name: description, in: body, type: string, required: true, description: Details}
+      - {name: priority, in: body, type: string, description: "Low|Medium|High|Urgent", enum: [Low, Medium, High, Urgent]}
+      - {name: requesterId, in: body, type: string, description: Requesting user id}
+
+  - name: assign_ticket
+    description: Assign a ticket to an agent.
+    method: PATCH
+    path: /tickets/{id}/assign
+    mutation: true
+    params:
+      - {name: id, in: path, type: string, required: true, description: Ticket id}
+      - {name: assigneeId, in: body, type: string, required: true, description: Agent user id}
+
+  - name: close_ticket
+    description: Close/resolve a ticket. Irreversible-ish; confirm first.
+    method: PATCH
+    path: /tickets/{id}/close
+    mutation: true
+    destructive: true
+    params:
+      - {name: id, in: path, type: string, required: true, description: Ticket id}
+      - {name: resolution, in: body, type: string, description: Resolution note}
