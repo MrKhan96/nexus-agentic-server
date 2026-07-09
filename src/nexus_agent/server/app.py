@@ -10,6 +10,7 @@ Run:  python -m nexus_agent.server      (or: uvicorn nexus_agent.server.app:app)
 """
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
@@ -49,9 +50,19 @@ class ChatReply(BaseModel):
 
 
 # ---- app -------------------------------------------------------------------
+def _build_manager() -> SessionManager:
+    # On serverless (e.g. Vercel sets VERCEL=1) the filesystem is read-only
+    # except /tmp, so default the audit log to in-memory-only there.
+    default_audit = "" if os.environ.get("VERCEL") else "audit/agent.jsonl"
+    return SessionManager(
+        mode=None, preset=None,
+        audit_path=os.environ.get("NEXUS_AUDIT_PATH", default_audit),
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.manager = SessionManager(mode=None, preset=None)
+    app.state.manager = _build_manager()
     try:
         yield
     finally:
@@ -78,7 +89,13 @@ app.add_middleware(
 
 
 def _manager() -> SessionManager:
-    return app.state.manager
+    # Lazy init so it also works on serverless platforms where the ASGI
+    # lifespan startup may not run (e.g. Vercel functions).
+    mgr = getattr(app.state, "manager", None)
+    if mgr is None:
+        mgr = _build_manager()
+        app.state.manager = mgr
+    return mgr
 
 
 @app.get("/health")
