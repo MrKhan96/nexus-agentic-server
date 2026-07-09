@@ -62,6 +62,18 @@ class Settings(BaseSettings):
     session_ttl_seconds: float = 3600.0   # idle session eviction
     max_sessions: int = 500               # concurrent session ceiling
 
+    # CORS: which browser origins may call the API. "*" for any (dev), or a
+    # comma-separated allow-list, e.g.
+    # "https://poc.nexusaifirst.com,http://localhost:3000".
+    cors_origins: str = "*"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        raw = (self.cors_origins or "*").strip()
+        if raw in {"*", ""}:
+            return ["*"]
+        return [o.strip() for o in raw.split(",") if o.strip()]
+
     @property
     def module_allowlist(self) -> Optional[set[str]]:
         """None => all modules; otherwise the enabled set."""

@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from ..config import settings
@@ -62,6 +63,17 @@ app = FastAPI(
     version="0.1.0",
     description="Natural-language control plane over the Nexus Enterprise Suite.",
     lifespan=lifespan,
+)
+
+# Allow the ERP frontend (and other configured origins) to call this API from a
+# browser. Sessions are addressed by an explicit `session_id` in the body (not
+# cookies), so credentials are not required and "*" is safe for dev.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

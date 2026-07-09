@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from ..mcp.http_integration import HttpIntegrationClient
@@ -41,10 +42,14 @@ def build_integration(
     specs = [build_tool_spec(t, integration=integ.name, module=module) for t in integ.tools]
     client: Optional[HttpIntegrationClient] = None
     if integ.base_url:
+        tenant_id = integ.tenant_id or (os.environ.get(integ.tenant_env) if integ.tenant_env else None)
         client = HttpIntegrationClient(
             name=integ.name, base_url=integ.base_url,
             auth_bearer=integ.auth.token, auth_bearer_env=integ.auth.token_env,
             mode=mode, mock=mock,
+            bridge=(integ.transport == "bridge"),
+            bridge_path=integ.bridge_path,
+            tenant_id=tenant_id,
         )
     # base_url is None => tools route through the core ERP client ("nexus").
     if client is None:

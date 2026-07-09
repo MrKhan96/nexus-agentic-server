@@ -63,6 +63,15 @@ class IntegrationDef(BaseModel):
     auth: AuthDef = AuthDef()
     tools: list[ToolDef]
 
+    # Transport: "direct" hits base_url+path itself. "bridge" wraps each call as
+    # POST {base_url}{bridge_path} with {method, path, query, body, tenantId} -
+    # used to reach a service behind an agent-bridge proxy while keeping each
+    # tool's real method/path (so per-tool confirm/mutation safety is preserved).
+    transport: Literal["direct", "bridge"] = "direct"
+    bridge_path: str = "/api/agent-bridge/call"
+    tenant_id: Optional[str] = None       # literal tenant id forwarded to the bridge
+    tenant_env: Optional[str] = None      # or read the tenant id from this env var
+
     @field_validator("name")
     @classmethod
     def _valid_name(cls, v: str) -> str:

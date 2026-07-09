@@ -23,6 +23,13 @@ from .mock_backend import MockERPBackend
 from .spec import ParamIn, ToolSpec
 
 
+def _safe_json(resp: "httpx.Response") -> Any:
+    try:
+        return resp.json() if resp.content else None
+    except ValueError:
+        return resp.text
+
+
 class HttpIntegrationClient:
     def __init__(
         self,
@@ -35,12 +42,19 @@ class HttpIntegrationClient:
         mode: Optional[str] = None,
         mock: Optional[MockERPBackend] = None,
         timeout: Optional[float] = None,
+        bridge: bool = False,
+        bridge_path: str = "/api/agent-bridge/call",
+        tenant_id: Optional[str] = None,
     ) -> None:
         self.name = name
         self.base_url = base_url.rstrip("/")
         # resolve a static bearer token (literal or from the environment)
         self._token = auth_bearer or (os.environ.get(auth_bearer_env) if auth_bearer_env else None)
         self._headers = dict(default_headers or {})
+        # bridge transport: wrap each call in a POST to an agent-bridge proxy
+        self._bridge = bridge
+        self._bridge_path = bridge_path
+        self._tenant_id = tenant_id
         self.mode = mode or settings.erp_mode
         self._mock = mock if self.mode in {"mock", "auto"} else None
         self._using_mock = self.mode == "mock"
@@ -90,6 +104,7 @@ class HttpIntegrationClient:
 
     async def _request(self, spec: ToolSpec, path: str, query: dict, body: dict) -> tuple[int, Any]:
         if self._using_mock and self._mock is not None:
+            # The mock knows the real ERP path, so bridge wrapping is skipped.
             return self._mock.handle(spec.method, path, query, body)
         headers = dict(self._headers)
         if self._token:
@@ -98,6 +113,25 @@ class HttpIntegrationClient:
         attempts = 3 if spec.idempotent else 1
         for attempt in range(attempts):
             try:
+                if self._bridge:
+                    envelope: dict[str, Any] = {"method": spec.method, "path": path}
+                    if query:
+                        envelope["query"] = query
+                    if body:
+                        envelope["body"] = body
+                    if self._tenant_id:
+                        envelope["tenantId"] = self._tenant_id
+                    resp = await client.post(self._bridge_path, json=envelope, headers=headers)
+                    if resp.status_code >= 500 and spec.idempotent and attempt < attempts - 1:
+                        await asyncio.sleep(2 ** attempt)
+                        continue
+                    # bridge-level failure (auth/disabled) -> surface as-is
+                    if resp.status_code >= 400:
+                        return resp.status_code, _safe_json(resp)
+                    outer = _safe_json(resp) or {}
+                    if isinstance(outer, dict) and "status" in outer:
+                        return int(outer.get("status") or resp.status_code), outer.get("data")
+                    return resp.status_code, outer
                 resp = await client.request(
                     spec.method, path, params=query or None,
                     json=body if body and spec.method in {"POST", "PATCH", "PUT"} else None,

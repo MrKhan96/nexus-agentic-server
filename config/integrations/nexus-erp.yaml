@@ -1,0 +1,127 @@
+# ---------------------------------------------------------------------------
+# NexusAI ERP integration — specific, safety-gated tools that reach the ERP
+# module APIs through the agent-bridge proxy added to the ERP backend
+# (POST /api/agent-bridge/call).
+#
+# Each tool declares its REAL ERP method + path, so the harness keeps full
+# per-tool safety: `mutation: true` tools are confirmed before running, and
+# reads are not. The bridge transport wraps each call and forwards the tenant.
+#
+# Wiring (env on THIS agent):
+#   NEXUS_ERP_BRIDGE_TOKEN   must equal AGENT_BRIDGE_TOKEN set on the ERP backend
+#   NEXUS_ERP_TENANT_ID      tenant id/slug forwarded to the ERP as tenant context
+#
+# ⚠️ VERIFY PATHS: the `path:` values below follow the ERP's documented module
+#    mounts (/api/enterprise, /api/hr, /api/crm). Confirm each against the live
+#    route list and edit as needed — one line per tool, no code changes.
+# ---------------------------------------------------------------------------
+name: nexus-erp
+description: NexusAI ERP module APIs, reached via the agent-bridge proxy.
+module: org
+base_url: https://poc.nexusaifirst.com
+transport: bridge
+bridge_path: /api/agent-bridge/call
+auth:
+  type: bearer
+  token_env: NEXUS_ERP_BRIDGE_TOKEN
+tenant_env: NEXUS_ERP_TENANT_ID
+
+tools:
+  # ---- Enterprise structure (module: org) --------------------------------
+  - name: erp_list_divisions
+    module: org
+    description: List divisions in the ERP enterprise structure.
+    method: GET
+    path: /api/enterprise/divisions
+    params:
+      - {name: search, in: query, type: string, description: Optional name/code filter}
+
+  - name: erp_create_division
+    module: org
+    description: Create a division in the ERP.
+    method: POST
+    path: /api/enterprise/divisions
+    mutation: true
+    idempotent: false
+    params:
+      - {name: code, in: body, type: string, required: true, description: Unique code}
+      - {name: name, in: body, type: string, required: true, description: Display name}
+
+  - name: erp_list_branches
+    module: org
+    description: List branches.
+    method: GET
+    path: /api/enterprise/branches
+
+  - name: erp_create_branch
+    module: org
+    description: Create a branch under a legal entity.
+    method: POST
+    path: /api/enterprise/branches
+    mutation: true
+    idempotent: false
+    params:
+      - {name: code, in: body, type: string, required: true, description: Unique branch code}
+      - {name: name, in: body, type: string, required: true, description: Branch name}
+      - {name: legalEntityId, in: body, type: string, required: true, description: Parent legal entity id}
+
+  - name: erp_list_business_units
+    module: org
+    description: List business units.
+    method: GET
+    path: /api/enterprise/business-units
+
+  - name: erp_list_cost_centers
+    module: org
+    description: List cost centers.
+    method: GET
+    path: /api/enterprise/cost-centers
+
+  # ---- HR (module: hr) ----------------------------------------------------
+  - name: erp_list_employees
+    module: hr
+    description: List HR employees.
+    method: GET
+    path: /api/hr/employees
+    params:
+      - {name: search, in: query, type: string, description: Optional name filter}
+
+  - name: erp_create_employee
+    module: hr
+    description: Create an HR employee record.
+    method: POST
+    path: /api/hr/employees
+    mutation: true
+    idempotent: false
+    params:
+      - {name: firstName, in: body, type: string, required: true, description: First name}
+      - {name: lastName, in: body, type: string, required: true, description: Last name}
+      - {name: email, in: body, type: string, description: Work email}
+      - {name: departmentId, in: body, type: string, description: Department id}
+
+  # ---- CRM / Sales (module: sales) ---------------------------------------
+  - name: erp_list_leads
+    module: sales
+    description: List CRM leads.
+    method: GET
+    path: /api/crm/leads
+    params:
+      - {name: status, in: query, type: string, description: Optional status filter}
+
+  - name: erp_create_lead
+    module: sales
+    description: Create a CRM lead.
+    method: POST
+    path: /api/crm/leads
+    mutation: true
+    idempotent: false
+    params:
+      - {name: name, in: body, type: string, required: true, description: Lead/contact name}
+      - {name: email, in: body, type: string, description: Contact email}
+      - {name: source, in: body, type: string, description: Lead source}
+
+  - name: erp_list_customers
+    module: sales
+    description: List CRM customers/accounts.
+    method: GET
+    path: /api/crm/customers
